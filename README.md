@@ -96,7 +96,7 @@ Key options:
 
 ## CI Automation
 
-- `copilot-review-request.yml` requests Copilot review on PR updates and posts `@copilot review`.
+- `copilot-review-request.yml` requests Copilot as a bot on same-repository PR updates. For forks, a maintainer must request review.
 - `copilot-review-gate.yml` blocks merge until Copilot review exists and Copilot review threads are resolved.
 
 ## Recommended Development Flow

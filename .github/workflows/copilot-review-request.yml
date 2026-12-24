@@ -1,7 +1,7 @@
 name: copilot-review-request
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
@@ -10,21 +10,21 @@ permissions:
 
 jobs:
   request:
-    if: ${{ !github.event.pull_request.draft }}
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Request Copilot as reviewer
+      - name: Request Copilot as a bot without removing other reviewers
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
         run: |
-          gh pr edit "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}" \
-            --add-reviewer Copilot || true
-
-      - name: Trigger Copilot review
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh pr comment "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}" \
-            --body "@copilot review"
+          gh api graphql -f id="$PR_ID" -f query='
+            mutation($id: ID!) {
+              requestReviewsByLogin(input: {
+                pullRequestId: $id
+                botLogins: ["copilot-pull-request-reviewer"]
+                union: true
+              }) {
+                pullRequest { number }
+              }
+            }'
