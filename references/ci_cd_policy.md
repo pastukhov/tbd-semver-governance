@@ -1,59 +1,54 @@
-# TBD + SemVer CI/CD Policy
+# GitHub governance setup
 
-## Purpose
+## Local commit validation
 
-Apply one long-lived default branch and short-lived task branches with strict quality gates and automated SemVer tagging.
+Run the installer from the target checkout with Bash and Git available.
 
-## Branching
+```bash
+"$SKILL_DIR/scripts/install_git_hooks.sh"
+```
 
-1. Keep exactly one long-lived branch: default branch.
-2. Create every task branch from the latest commit on default branch.
-3. Delete task branch immediately after merge.
+The hook depends on the validator at its installed path. Keep the skill there.
+If another hook manager is active, integrate the validator into that manager.
+Local hooks can be bypassed, so validate the PR commit range in CI too.
 
-## Pull Requests
+## Branch protection
 
-1. Open PR from task branch into default branch.
-2. Require all configured checks to pass before merge.
-3. Prevent any bypass merge path for failing checks.
+Use Bash 4+, Python 3, Git and authenticated GitHub CLI. Confirm the target
+repository and default branch. Check existing rulesets and classic protection,
+including review counts, required contexts and their app IDs.
 
-## Commit Messages
+```bash
+"$SKILL_DIR/scripts/enforce_github_branch_protection.sh" --dry-run
+```
 
-1. Require Conventional Commits for all commits.
-2. Enforce locally via `commit-msg` hook.
-3. Enforce in CI as defense-in-depth.
+The script looks at check runs and commit statuses on the branch tip. When
+both lists are empty it reads required contexts from branch metadata. A push
+can run unrelated jobs and omit PR-only jobs. Compare with actual PR checks.
+For this repository the explicit preview is
 
-## Versioning and Release
+```bash
+"$SKILL_DIR/scripts/enforce_github_branch_protection.sh" --dry-run \
+  --check validate --check copilot-review-gate --required-approvals 0
+```
 
-1. After merge to default branch, run a versioning pipeline.
-2. Compute next SemVer from Conventional Commits since the last tag.
-3. Create tag on the commit where version is computed (normally merge commit).
-4. Trigger release pipeline on new tag.
-5. Build release artifacts (for example image, manifests).
-6. Publish artifacts (for example registry push, cluster apply).
+Each explicit list replaces discovery. Zero approvals means no required human
+approval. Confirm that the Copilot gate runs and blocks unresolved review threads.
+Use the target project's own names and approval policy elsewhere.
 
-## Recommended Branch Protection
+Applying the script replaces classic protection and enables automatic branch
+deletion after merge. The JSON preview covers only the protection request.
+It uses names alone and may lose app restrictions or other existing rules.
+Stop if the proposed settings would weaken unrelated protections. Never use
+`--allow-clear-checks` to work around discovery failures.
 
-1. Restrict direct pushes to default branch.
-2. Require pull requests for all changes.
-3. Require status checks to pass before merge.
-4. Require branches to be up to date before merge.
-5. Restrict merge methods to repository-approved strategy.
-6. Allow automatic deletion of head branch after merge.
+For an authorized configuration change, repeat the reviewed command without
+`--dry-run` and verify both settings on GitHub. Report partial failures.
 
-## Automatic GitHub Setup
+## Release diagnostics
 
-1. Ensure `git`, `python3`, and GitHub CLI `gh` are installed.
-2. Ensure `gh` is authenticated (`gh auth login`) with repository permissions sufficient to manage branch protection.
-3. Apply protection with `scripts/enforce_github_branch_protection.sh`.
-4. Let the script auto-detect `owner/repo` from `origin` and default branch from GitHub.
-5. Let the script auto-detect required checks from latest default-branch check runs and classic commit statuses; for unsupported CI providers, pass checks explicitly with repeated `--check`.
-6. Set approvals policy explicitly with `--required-approvals` (use `0` for no manual approvals when Copilot gate is used).
-7. Run with `--dry-run` first when validating a new repository policy.
-
-## CI Check Suggestions
-
-1. Run unit tests.
-2. Run integration or contract tests if present.
-3. Run lint and static analysis.
-4. Validate commit messages in PR history.
-5. Optionally validate that branch was created from current default head when policy requires strict freshness.
+Compare the default branch and tag patterns with workflow triggers. Check
+checkout history, tag reachability and write permissions. A tag pushed with
+the built-in GitHub Actions token normally does not trigger a second push
+workflow. Consider a reusable release workflow called by the tagging job.
+Keep a tag trigger for independently pushed tags and avoid duplicate releases.

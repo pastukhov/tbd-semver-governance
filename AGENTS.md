@@ -27,8 +27,8 @@ Use these commands from repository root:
 - `scripts/install_git_hooks.sh`: install local `commit-msg` hook.
 - `scripts/validate_conventional_commit.sh .git/COMMIT_EDITMSG`: validate a commit message file.
 - `scripts/enforce_github_branch_protection.sh --dry-run`: preview branch protection payload.
-- `scripts/enforce_github_branch_protection.sh --check copilot-review-gate --required-approvals 0`: apply protection for this repo model.
-- `python3 "$(codex home)/skills/.system/skill-creator/scripts/quick_validate.py" .`: validate skill structure and metadata.
+- `scripts/enforce_github_branch_protection.sh --check validate --check copilot-review-gate --required-approvals 0`: apply protection for this repo model.
+- `python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" .`: validate skill structure and metadata.
 
 ## Coding Style & Naming Conventions
 
@@ -40,6 +40,7 @@ Use these commands from repository root:
 ## Testing Guidelines
 
 - Run `bash -n scripts/*.sh` for shell syntax checks.
+- Run `bash tests/install_git_hooks.sh` to verify installation in a separate repository.
 - Run `quick_validate.py` before opening a PR.
 - For behavior changes, include at least one `--dry-run` example in PR description.
 - If CI check names change, verify `copilot-review-gate` and protection checks still match.

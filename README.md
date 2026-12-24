@@ -56,7 +56,7 @@ scripts/install_git_hooks.sh
 ### 2) Validate skill structure
 
 ```bash
-python3 "$(codex home)/skills/.system/skill-creator/scripts/quick_validate.py" .
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" .
 ```
 
 ### 3) Apply GitHub branch protection (dry run first)
@@ -64,7 +64,7 @@ python3 "$(codex home)/skills/.system/skill-creator/scripts/quick_validate.py" .
 ```bash
 scripts/enforce_github_branch_protection.sh --dry-run
 scripts/enforce_github_branch_protection.sh \
-  --check copilot-review-gate \
+  --check validate --check copilot-review-gate \
   --required-approvals 0
 ```
 
@@ -112,3 +112,16 @@ Key options:
 - `gh is not authenticated`: run `gh auth login`.
 - Missing required checks in auto-detection: pass explicit `--check` values.
 - Commit blocked locally: fix commit message to Conventional Commit format.
+
+## Release pipeline
+
+With full Git history and tags, run `python3 scripts/next_semver.py` (Python 3.8+).
+It prints the next stable tag or nothing when no release is due. It never writes
+Git refs. The base is the highest stable `vMAJOR.MINOR.PATCH` reachable from HEAD,
+or `0.0.0` for the first release. Run `bash tests/next_semver.sh` for isolated tests.
+
+On pushes to main, the tagging job pushes the annotated tag and calls
+`release-on-tag.yml` directly. This avoids relying on a push event from
+`GITHUB_TOKEN`. Separately pushed version tags use the same release job.
+If publication fails after tagging, rerun the workflow on the same commit.
+The retry uses `--resume` to recover the existing tag on HEAD.

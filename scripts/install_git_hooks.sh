@@ -7,23 +7,36 @@ if [[ -z "$repo_root" ]]; then
   exit 1
 fi
 
-hook_dir="$repo_root/.git/hooks"
-hook_path="$hook_dir/commit-msg"
-validator_rel="scripts/validate_conventional_commit.sh"
-validator_abs="$repo_root/$validator_rel"
-
-if [[ ! -x "$validator_abs" ]]; then
-  chmod +x "$validator_abs"
+if git config --get core.hooksPath >/dev/null; then
+  echo "custom core.hooksPath configured; integrate the validator there" >&2
+  exit 1
 fi
 
-mkdir -p "$hook_dir"
-cat > "$hook_path" <<HOOK
-#!/usr/bin/env bash
-set -euo pipefail
+validator="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/validate_conventional_commit.sh"
+[[ -x "$validator" ]] || { echo "missing executable validator: $validator" >&2; exit 1; }
 
-"$validator_abs" "\$1"
-HOOK
+hook_path="$(git rev-parse --git-path hooks/commit-msg)"
+render_hook() {
+  printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' ''
+  if [[ "$validator" =~ ^[a-zA-Z0-9_./-]+$ ]]; then
+    # Match the original installer for existing checkouts.
+    printf '"%s" "$1"\n' "$validator"
+  else
+    printf '%q "$1"\n' "$validator"
+  fi
+}
 
+if [[ -f "$hook_path" && -x "$hook_path" ]] && render_hook | cmp -s - "$hook_path"; then
+  echo "commit-msg hook already installed"
+  exit 0
+fi
+if [[ -e "$hook_path" || -L "$hook_path" ]]; then
+  echo "preserving existing hook: $hook_path" >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$hook_path")"
+set -C
+render_hook > "$hook_path"
 chmod +x "$hook_path"
 echo "installed commit-msg hook: $hook_path"
-echo "validator: $validator_abs"
