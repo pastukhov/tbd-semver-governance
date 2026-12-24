@@ -43,7 +43,7 @@ $tbd-semver-governance
 - `agents/openai.yaml` - skill UI metadata.
 - `scripts/` - executable governance tooling.
 - `references/` - supporting policy reference.
-- `.github/workflows/` - Copilot review automation and gate checks.
+- `.github/workflows/` - Codex review automation and gate checks.
 
 ## Quick Start
 
@@ -64,7 +64,7 @@ python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_
 ```bash
 scripts/enforce_github_branch_protection.sh --dry-run
 scripts/enforce_github_branch_protection.sh \
-  --check validate --check copilot-review-gate \
+  --check validate --check semver-tests --check codex-review-gate \
   --required-approvals 0
 ```
 
@@ -96,15 +96,16 @@ Key options:
 
 ## CI Automation
 
-- `copilot-review-request.yml` requests Copilot as a bot on same-repository PR updates. For forks, a maintainer must request review.
-- `copilot-review-gate.yml` blocks merge until Copilot review exists and Copilot review threads are resolved.
+- `codex-review-gate.yml` requires a completed Codex connector v1 summary for the current PR head with no unresolved findings.
+- Enable automatic Codex reviews on every push in the connector settings. Otherwise comment `@codex review` after pushing. The read-only gate waits up to ten minutes. Rerun it if the summary arrives later or after resolving findings.
+- Require `validate`, `semver-tests`, `codex-review-gate` and conversation resolution on main. Missing or unrecognized review metadata blocks the gate.
 
 ## Recommended Development Flow
 
 1. Create a short-lived branch from latest `origin/main`.
 2. Implement and validate changes locally.
 3. Open PR to `main`.
-4. Resolve Copilot and CI feedback.
+4. Resolve Codex and CI feedback.
 5. Merge only when required checks pass.
 
 ## Troubleshooting

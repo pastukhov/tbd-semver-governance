@@ -18,7 +18,7 @@ This repository is a Codex skill package for `tbd-semver-governance`.
   - `install_git_hooks.sh`
   - `enforce_github_branch_protection.sh`
 - `references/ci_cd_policy.md`: policy reference used by the skill.
-- `.github/workflows/`: automation for Copilot review request and review gate checks.
+- `.github/workflows/`: automation for Codex review request and review gate checks.
 
 ## Build, Test, and Development Commands
 
@@ -27,7 +27,7 @@ Use these commands from repository root:
 - `scripts/install_git_hooks.sh`: install local `commit-msg` hook.
 - `scripts/validate_conventional_commit.sh .git/COMMIT_EDITMSG`: validate a commit message file.
 - `scripts/enforce_github_branch_protection.sh --dry-run`: preview branch protection payload.
-- `scripts/enforce_github_branch_protection.sh --check validate --check copilot-review-gate --required-approvals 0`: apply protection for this repo model.
+- `scripts/enforce_github_branch_protection.sh --check validate --check semver-tests --check codex-review-gate --required-approvals 0`: apply protection for this repo model.
 - `python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" .`: validate skill structure and metadata.
 
 ## Coding Style & Naming Conventions
@@ -43,12 +43,12 @@ Use these commands from repository root:
 - Run `bash tests/install_git_hooks.sh` to verify installation in a separate repository.
 - Run `quick_validate.py` before opening a PR.
 - For behavior changes, include at least one `--dry-run` example in PR description.
-- If CI check names change, verify `copilot-review-gate` and protection checks still match.
+- If CI check names change, verify `codex-review-gate` and protection checks still match.
 
 ## Commit & Pull Request Guidelines
 
 - Follow Conventional Commits (`feat:`, `fix:`, `chore:`; use `!`/`BREAKING CHANGE:` for major bumps).
 - Do not push directly to `main`; use short-lived branches from latest `origin/main`.
 - Open PRs with concise summary, risk notes, and commands used for verification.
-- Resolve all Copilot review threads before merge.
+- Resolve all Codex review threads before merge.
 - Merge only when required checks are green and branch protection allows it.

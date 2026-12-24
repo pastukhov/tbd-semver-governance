@@ -29,11 +29,11 @@ For this repository the explicit preview is
 
 ```bash
 "$SKILL_DIR/scripts/enforce_github_branch_protection.sh" --dry-run \
-  --check validate --check copilot-review-gate --required-approvals 0
+  --check validate --check semver-tests --check codex-review-gate --required-approvals 0
 ```
 
 Each explicit list replaces discovery. Zero approvals means no required human
-approval. Confirm that the Copilot gate runs and blocks unresolved review threads.
+approval. Confirm that the Codex gate runs and blocks unresolved review threads.
 Use the target project's own names and approval policy elsewhere.
 
 Applying the script replaces classic protection and enables automatic branch

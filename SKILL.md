@@ -32,7 +32,8 @@ file. Run bundled tools as `"$SKILL_DIR/scripts/<script>"` from the target check
    final message carries the intended version bump.
 4. Before merging, verify required checks on the latest revision, required reviews,
    resolved conversations and branch freshness. Report pending or inaccessible
-   checks explicitly. Merge only within the requested scope. After merge, verify
+   checks explicitly. When Codex review is required, verify that the connector
+   reviewed the current head SHA and that all findings are resolved. Merge only within the requested scope. After merge, verify
    automatic task branch deletion or remove the branch when authorized.
 
 ## Verify version and release
