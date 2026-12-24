@@ -97,7 +97,7 @@ Key options:
 ## CI Automation
 
 - `codex-review-gate.yml` requires a completed Codex connector v1 summary for the current PR head with no unresolved findings.
-- Enable automatic Codex reviews on every push in the connector settings. Otherwise comment `@codex review` after pushing. The read-only gate waits up to ten minutes. Rerun it if the summary arrives later or after resolving findings.
+- Enable automatic Codex reviews on every push in the connector settings. Otherwise comment `@codex review` after pushing. The gate runs from main after conventional-commits and publishes a status on the PR head without checking out PR code. It waits up to ten minutes. Rerun it if the summary arrives later or after resolving findings.
 - Require `validate`, `semver-tests`, `codex-review-gate` and conversation resolution on main. Missing or unrecognized review metadata blocks the gate.
 
 ## Recommended Development Flow
