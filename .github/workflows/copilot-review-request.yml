@@ -25,6 +25,22 @@ jobs:
                 botLogins: ["copilot-pull-request-reviewer"]
                 union: true
               }) {
-                pullRequest { number }
+                pullRequest {
+                  reviewRequests(first: 100) {
+                    nodes { requestedReviewer { ... on Bot { login } } }
+                  }
+                  reviews(last: 100) {
+                    nodes { author { login } commit { oid } state }
+                  }
+                }
               }
-            }'
+            }' > "$RUNNER_TEMP/review.json"
+          jq -e --arg sha "${{ github.event.pull_request.head.sha }}" '
+            .data.requestReviewsByLogin.pullRequest |
+            any(.reviewRequests.nodes[]; .requestedReviewer.login == "copilot-pull-request-reviewer") or
+            any(.reviews.nodes[]; .author.login == "copilot-pull-request-reviewer" and
+              .commit.oid == $sha and .state != "DISMISSED" and .state != "PENDING")
+          ' "$RUNNER_TEMP/review.json" || {
+            echo "::error::GitHub did not assign Copilot. Request Copilot manually from the PR Reviewers menu."
+            exit 1
+          }

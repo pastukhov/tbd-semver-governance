@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Validate Copilot review status
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const owner = context.repo.owner;
@@ -38,6 +38,7 @@ jobs:
                     isDraft
                     reviews(last: 100) {
                       nodes {
+                        commit { oid }
                         state
                         author {
                           login
@@ -71,7 +72,8 @@ jobs:
 
             const copilotReviews = pr.reviews.nodes.filter((r) => {
               const login = r.author?.login;
-              return login && copilotAuthors.has(login) && r.state !== 'PENDING';
+              return login && copilotAuthors.has(login) && r.commit?.oid === context.payload.pull_request.head.sha &&
+                !['PENDING', 'DISMISSED'].includes(r.state);
             });
 
             if (copilotReviews.length === 0) {
