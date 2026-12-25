@@ -96,7 +96,8 @@ The existing `scripts/enforce_github_branch_protection.sh` forwards the same fla
 - `--required-approvals N` sets 0–6 approvals. Omit to preserve the current count.
 - `--allow-clear-checks` permits a ruleset without checks if discovery returns none.
 - `--dry-run` prints importable JSON to stdout and the operation to stderr.
-  Without it, the script can write to GitHub.
+  If GitHub hides bypass actors, the preview omits that field and warns on stderr. Do not import incomplete previews.
+  Without `--dry-run`, the script can write to GitHub.
 
 Run offline tests with `python3 -B -m unittest discover -s tests -v`.
 

@@ -130,3 +130,16 @@ class RulesetTests(unittest.TestCase):
             self.assertEqual(list(rs.pages("repos/a/b/rulesets?includes_parents=false")),
                              [1] * 100 + [2])
             request.assert_called_with("repos/a/b/rulesets?includes_parents=false&per_page=100&page=2")
+
+    def test_read_only_preview_distinguishes_hidden_from_empty(self):
+        old = self.existing()
+        old["bypass_actors"] = []
+        self.assertEqual(self.run_cli("--dry-run")["bypass_actors"], [])
+        del old["bypass_actors"]
+        with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()) as errors:
+            rs.main(["--repo", "a/b", "--dry-run"])
+        preview = json.loads(output.getvalue())
+        self.assertNotIn("bypass_actors", preview)
+        self.assertEqual(preview["rules"], old["rules"])
+        self.assertIn("bypass_actors unavailable", errors.getvalue())
+        self.assertFalse(self.writes)

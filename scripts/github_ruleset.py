@@ -100,13 +100,20 @@ def build(root, branch, current, args):
     elif kind in by_type:
         rules.remove(status)
 
-    return {
+    payload = {
         "name": current["name"] if current else args.ruleset_name or f"{branch}-governance",
         "target": "branch", "enforcement": "active",
         "conditions": {"ref_name": {"include": [f"refs/heads/{branch}"], "exclude": []}},
-        "bypass_actors": current["bypass_actors"] if current else [],
         "rules": rules,
     }
+    if current is None:
+        payload["bypass_actors"] = []
+    elif "bypass_actors" in current:
+        payload["bypass_actors"] = current["bypass_actors"]
+    else:
+        print("Warning: bypass_actors unavailable. Do not import this incomplete preview.",
+              file=sys.stderr)
+    return payload
 
 
 def main(argv=None):
