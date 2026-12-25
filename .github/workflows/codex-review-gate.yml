@@ -1,0 +1,82 @@
+name: codex-review-gate
+
+on:
+  workflow_run:
+    workflows: [conventional-commits]
+    types: [completed]
+  # One-time bootstrap for the installation PR. workflow_run needs the file on main.
+  pull_request:
+    types: [synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  gate:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.number == 9) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
+    name: ${{ github.event.pull_request.number == 9 && 'codex-review-gate' || 'verify-codex-summary' }}
+    permissions:
+      pull-requests: read
+      issues: read
+      statuses: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify the connector summary without checking out PR code
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const run = context.payload.workflow_run;
+            const sha = run?.head_sha ?? context.payload.pull_request.head.sha;
+            const marker = /^<!-- codex-pull-request-review-summary -->\s*<!-- codex-review-state:v1 (.+?) -->/;
+            async function verify(number) {
+
+              for (let attempt = 0; attempt < 30; attempt++) {
+                if (attempt) await new Promise(resolve => setTimeout(resolve, 20000));
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner, repo, issue_number: number, per_page: 100
+                });
+                const summary = comments.reverse().find(c =>
+                  c.user?.id === 199175422 && c.user.type === 'Bot' && marker.test(c.body)
+                );
+                if (!summary) continue;
+                const review = JSON.parse(summary.body.match(marker)[1]).code_review;
+                if (review?.commit_sha !== sha || review.status !== 'completed') continue;
+                if (review.has_unresolved_findings !== false) {
+                  throw new Error('Resolve Codex findings and rerun this check.');
+                }
+                const {data: pr} = await github.rest.pulls.get({owner, repo, pull_number: number});
+                if (pr.head.sha !== sha) throw new Error('PR head changed.');
+                core.notice('Codex review completed for ' + sha);
+                return;
+              }
+              throw new Error('No completed Codex review for ' + sha +
+                '. Comment @codex review on the PR and rerun this check.');
+            }
+            async function report(state) {
+              if (!run) return;
+              await github.rest.repos.createCommitStatus({
+                owner, repo, sha, state, context: 'codex-review-gate',
+                target_url: context.serverUrl + '/' + owner + '/' + repo + '/actions/runs/' + context.runId
+              });
+            }
+            await report('pending');
+            try {
+              const prs = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: 'open', base: 'main', per_page: 100
+              });
+              const matches = prs.filter(pr => pr.head.sha === sha);
+              if (matches.length !== 1 || matches[0].draft) {
+                throw new Error('Expected one ready PR targeting main for ' + sha);
+              }
+              await verify(matches[0].number);
+              await report('success');
+            } catch (error) {
+              await report('failure');
+              throw error;
+            }

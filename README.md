@@ -43,7 +43,7 @@ $tbd-semver-governance
 - `agents/openai.yaml` - skill UI metadata.
 - `scripts/` - executable governance tooling.
 - `references/` - supporting policy reference.
-- `.github/workflows/` - Copilot review automation and gate checks.
+- `.github/workflows/` - Codex review automation and gate checks.
 
 ## Quick Start
 
@@ -56,7 +56,7 @@ scripts/install_git_hooks.sh
 ### 2) Validate skill structure
 
 ```bash
-python3 "$(codex home)/skills/.system/skill-creator/scripts/quick_validate.py" .
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" .
 ```
 
 ### 3) Apply GitHub branch protection (dry run first)
@@ -64,7 +64,7 @@ python3 "$(codex home)/skills/.system/skill-creator/scripts/quick_validate.py" .
 ```bash
 scripts/enforce_github_branch_protection.sh --dry-run
 scripts/enforce_github_branch_protection.sh \
-  --check copilot-review-gate \
+  --check validate --check semver-tests --check codex-review-gate \
   --required-approvals 0
 ```
 
@@ -96,15 +96,16 @@ Key options:
 
 ## CI Automation
 
-- `copilot-review-request.yml` requests Copilot review on PR updates and posts `@copilot review`.
-- `copilot-review-gate.yml` blocks merge until Copilot review exists and Copilot review threads are resolved.
+- `codex-review-gate.yml` requires a completed Codex connector v1 summary for the current PR head with no unresolved findings.
+- Enable automatic Codex reviews on every push in the connector settings. Otherwise comment `@codex review` after pushing. The gate runs from main after conventional-commits and publishes a status on the PR head without checking out PR code. It waits up to ten minutes. Rerun it if the summary arrives later or after resolving findings.
+- Require `validate`, `semver-tests`, `codex-review-gate` and conversation resolution on main. Missing or unrecognized review metadata blocks the gate.
 
 ## Recommended Development Flow
 
 1. Create a short-lived branch from latest `origin/main`.
 2. Implement and validate changes locally.
 3. Open PR to `main`.
-4. Resolve Copilot and CI feedback.
+4. Resolve Codex and CI feedback.
 5. Merge only when required checks pass.
 
 ## Troubleshooting
@@ -112,3 +113,16 @@ Key options:
 - `gh is not authenticated`: run `gh auth login`.
 - Missing required checks in auto-detection: pass explicit `--check` values.
 - Commit blocked locally: fix commit message to Conventional Commit format.
+
+## Release pipeline
+
+With full Git history and tags, run `python3 scripts/next_semver.py` (Python 3.8+).
+It prints the next stable tag or nothing when no release is due. It never writes
+Git refs. The base is the highest stable `vMAJOR.MINOR.PATCH` reachable from HEAD,
+or `0.0.0` for the first release. Run `bash tests/next_semver.sh` for isolated tests.
+
+On pushes to main, the tagging job pushes the annotated tag and calls
+`release-on-tag.yml` directly. This avoids relying on a push event from
+`GITHUB_TOKEN`. Separately pushed version tags use the same release job.
+If publication fails after tagging, rerun the workflow on the same commit.
+The retry uses `--resume` to recover the existing tag on HEAD.

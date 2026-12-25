@@ -217,8 +217,18 @@ if [[ ${#checks[@]} -eq 0 ]]; then
     exit 1
   fi
 
-  mapfile -t detected <<<"$(printf '%s\n%s\n' "$detected_raw" "$status_raw" | sed '/^$/d' | sort -u)"
-  checks=("${detected[@]}")
+  mapfile -t checks < <(
+    printf '%s\n%s\n' "$detected_raw" "$status_raw" | sed '/^[[:space:]]*$/d' | sort -u
+  )
+
+  # PR-only checks may never run on the merge commit.
+  if [[ ${#checks[@]} -eq 0 ]]; then
+    if ! contexts="$(gh api "repos/$repo/branches/$encoded_branch" --jq '.protection.required_status_checks.contexts[]?')"; then
+      echo "failed to retrieve required checks for $repo:$branch" >&2
+      exit 1
+    fi
+    mapfile -t checks < <(printf '%s\n' "$contexts" | sed '/^[[:space:]]*$/d' | sort -u)
+  fi
 fi
 
 has_required_checks=true
