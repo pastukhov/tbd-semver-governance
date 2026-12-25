@@ -34,7 +34,7 @@ $tbd-semver-governance
 - Changes are merged only through pull requests.
 - Conventional Commits are mandatory.
 - SemVer versioning is computed from commit history.
-- Branch protection and review gates are automated for GitHub repositories.
+- GitHub Rulesets and review gates are automated for GitHub repositories.
 
 ## Repository Layout
 
@@ -59,14 +59,17 @@ scripts/install_git_hooks.sh
 python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" .
 ```
 
-### 3) Apply GitHub branch protection (dry run first)
+### 3) Preview GitHub Rulesets
+
+Run from the target checkout with Git, Python 3.8+ and authenticated GitHub CLI.
 
 ```bash
-scripts/enforce_github_branch_protection.sh --dry-run
-scripts/enforce_github_branch_protection.sh \
-  --check validate --check semver-tests --check codex-review-gate \
-  --required-approvals 0
+scripts/github_ruleset.py --dry-run
+scripts/github_ruleset.py --ruleset-name main-codex --dry-run \
+  --check validate --check semver-tests --check codex-review-gate
 ```
+
+See [Ruleset setup](references/ci_cd_policy.md#github-rulesets) before applying changes.
 
 ## Script Reference
 
@@ -82,17 +85,20 @@ scripts/validate_conventional_commit.sh .git/COMMIT_EDITMSG
 ### `scripts/install_git_hooks.sh`
 Installs a `commit-msg` hook that runs the validator script.
 
-### `scripts/enforce_github_branch_protection.sh`
-Configures default-branch protection using `gh api`.
+### `scripts/github_ruleset.py`
 
-Key options:
+Manage one repository branch ruleset with the GitHub Rulesets API.
+The existing `scripts/enforce_github_branch_protection.sh` forwards the same flags.
 
-- `--repo owner/repo` - override auto-detected repository.
-- `--branch branch` - override default branch.
-- `--check <name>` - add required status checks (repeatable).
-- `--required-approvals N` - required approving reviews (default `0`).
-- `--allow-clear-checks` - explicitly allow `required_status_checks=null` when no checks are detected.
-- `--dry-run` - preview payload without applying changes.
+- `--repo owner/repo` and `--branch branch` override repository and default branch detection.
+- `--ruleset-name name` selects an exact name or creates it if missing.
+- `--check name` replaces the required list. Repeat for every desired context.
+- `--required-approvals N` sets 0–6 approvals. Omit to preserve the current count.
+- `--allow-clear-checks` permits a ruleset without checks if discovery returns none.
+- `--dry-run` prints importable JSON to stdout and the operation to stderr.
+  Without it, the script can write to GitHub.
+
+Run offline tests with `python3 -B -m unittest discover -s tests -v`.
 
 ## CI Automation
 

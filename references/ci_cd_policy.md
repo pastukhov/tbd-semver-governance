@@ -12,38 +12,47 @@ The hook depends on the validator at its installed path. Keep the skill there.
 If another hook manager is active, integrate the validator into that manager.
 Local hooks can be bypassed, so validate the PR commit range in CI too.
 
-## Branch protection
+## GitHub Rulesets
 
-Use Bash 4+, Python 3, Git and authenticated GitHub CLI. Confirm the target
-repository and default branch. Check existing rulesets and classic protection,
-including review counts, required contexts and their app IDs.
-
-```bash
-"$SKILL_DIR/scripts/enforce_github_branch_protection.sh" --dry-run
-```
-
-The script looks at check runs and commit statuses on the branch tip. When
-both lists are empty it reads required contexts from branch metadata. A push
-can run unrelated jobs and omit PR-only jobs. Compare with actual PR checks.
-For this repository the explicit preview is
+From the target checkout, inspect effective rules and preview the proposed repository
+ruleset. Use Git, Python 3.8+ and an authenticated GitHub CLI.
 
 ```bash
-"$SKILL_DIR/scripts/enforce_github_branch_protection.sh" --dry-run \
-  --check validate --check semver-tests --check codex-review-gate --required-approvals 0
+gh api repos/{owner}/{repo}/rules/branches/main
+"$SKILL_DIR/scripts/github_ruleset.py" --dry-run
 ```
 
-Each explicit list replaces discovery. Zero approvals means no required human
-approval. Confirm that the Codex gate runs and blocks unresolved review threads.
-Use the target project's own names and approval policy elsewhere.
+Substitute the URL-encoded target branch for main. The script selects a repository
+branch ruleset scoped exclusively to the exact branch ref. Inherited rules, patterns
+and classic protection can apply alongside it. Inspect these before creating a
+new ruleset. Multiple exact matches require `--ruleset-name`. A missing name
+plans creation. Inactive matches require manual review.
 
-Applying the script replaces classic protection and enables automatic branch
-deletion after merge. The JSON preview covers only the protection request.
-It uses names alone and may lose app restrictions or other existing rules.
-Stop if the proposed settings would weaken unrelated protections. Never use
-`--allow-clear-checks` to work around discovery failures.
+Existing required checks take precedence over discovery. For a new policy without
+explicit checks the script reads check runs and commit statuses on the branch tip.
+Push checks can omit PR-only jobs. Verify names against a real PR. For this project:
 
-For an authorized configuration change, repeat the reviewed command without
-`--dry-run` and verify both settings on GitHub. Report partial failures.
+```bash
+"$SKILL_DIR/scripts/github_ruleset.py" --ruleset-name main-codex --dry-run \
+  --check validate --check semver-tests --check codex-review-gate
+```
+
+Explicit checks replace the list. Retained names keep their integration IDs.
+New names accept any source until restricted in GitHub. Verify the expected app
+before applying. Never use `--allow-clear-checks` to mask an API failure.
+
+The policy blocks deletion and force pushes, requires PRs, dismisses stale
+approvals, requires resolved conversations and makes checks strict. New rulesets
+default to zero approvals. Only change review counts when requested.
+
+Review the JSON and the operation on stderr. POST creates an active repository
+ruleset. PUT updates only its rules, preserving unrelated rules and leaving scope,
+bypass actors and enforcement untouched. Unchanged policies need no write.
+With authorization and repository Administration write permission, repeat the
+reviewed command without `--dry-run`, then verify effective rules and rerun the
+preview. Import JSON through Settings → Rules → Rulesets for a new ruleset only.
+Importing creates another ruleset. Classic protection and automatic branch
+deletion settings are managed separately.
 
 ## Release diagnostics
 

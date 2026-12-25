@@ -1,6 +1,6 @@
 ---
 name: tbd-semver-governance
-description: Audit or configure trunk-based development, Conventional Commits, GitHub branch protection, PR review gates, and SemVer releases. Use for branch strategy, commit validation, PR delivery, CI policy, tagging, and release troubleshooting.
+description: Audit or configure trunk-based development, Conventional Commits, GitHub Rulesets for branch protection, PR review gates, and SemVer releases. Use for branch strategy, commit validation, PR delivery, CI policy, tagging, and release troubleshooting.
 ---
 
 # Trunk-based development and SemVer
@@ -13,7 +13,9 @@ file. Run bundled tools as `"$SKILL_DIR/scripts/<script>"` from the target check
 - **Audit or advice** — inspect Git state, workflows and effective branch rules.
   Report discrepancies with evidence and suggested fixes. Leave settings and refs unchanged.
 - **Configuration** — read [the setup guide](references/ci_cd_policy.md).
-  Preview changes, compare them with existing protections and apply only the requested settings.
+  Run `"$SKILL_DIR/scripts/github_ruleset.py" --dry-run` and compare the planned
+  rules with effective branch rules, including inherited policies. Apply only
+  requested changes. Verify the result with a second preview.
 - **Code or PR work** — follow the delivery steps below. Installing hooks and changing
   repository settings are separate setup tasks.
 - **Release investigation** — trace the merged commits, tag and release run separately.
