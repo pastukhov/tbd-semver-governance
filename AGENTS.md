@@ -16,7 +16,7 @@ This repository is a Codex skill package for `tbd-semver-governance`.
 - `scripts/`: executable governance tooling:
   - `validate_conventional_commit.sh`
   - `install_git_hooks.sh`
-  - `enforce_github_branch_protection.sh`
+  - `github_ruleset.py` (legacy entry point `enforce_github_branch_protection.sh`)
 - `references/ci_cd_policy.md`: policy reference used by the skill.
 - `.github/workflows/`: automation for Codex review request and review gate checks.
 
@@ -26,8 +26,8 @@ Use these commands from repository root:
 
 - `scripts/install_git_hooks.sh`: install local `commit-msg` hook.
 - `scripts/validate_conventional_commit.sh .git/COMMIT_EDITMSG`: validate a commit message file.
-- `scripts/enforce_github_branch_protection.sh --dry-run`: preview branch protection payload.
-- `scripts/enforce_github_branch_protection.sh --check validate --check semver-tests --check codex-review-gate --required-approvals 0`: apply protection for this repo model.
+- `scripts/github_ruleset.py --dry-run`: preview repository ruleset JSON.
+- `scripts/github_ruleset.py --check validate --check semver-tests --check codex-review-gate --required-approvals 0`: apply the reviewed ruleset with authorization.
 - `python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" .`: validate skill structure and metadata.
 
 ## Coding Style & Naming Conventions
@@ -38,6 +38,8 @@ Use these commands from repository root:
 - Use clear CLI flags and explicit error messages for invalid input.
 
 ## Testing Guidelines
+
+- Run `python3 -B -m unittest discover -s tests -v` for offline Rulesets API tests.
 
 - Run `bash -n scripts/*.sh` for shell syntax checks.
 - Run `bash tests/install_git_hooks.sh` to verify installation in a separate repository.
