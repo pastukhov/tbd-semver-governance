@@ -52,3 +52,6 @@ expect ''
 [[ "$("$script" --resume)" == v3.0.0 ]]
 commit 'docs: update examples'
 [[ -z "$("$script" --resume)" ]]
+
+# Reconciliation discovers a tagged release even after a later docs-only commit.
+[[ "$("$script" --latest-tag)" == v3.0.0 ]]

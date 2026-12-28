@@ -66,7 +66,7 @@ Run from the target checkout with Git, Python 3.8+ and authenticated GitHub CLI.
 ```bash
 scripts/github_ruleset.py --dry-run
 scripts/github_ruleset.py --ruleset-name main-codex --dry-run \
-  --check validate --check semver-tests --check codex-review-gate
+  --check validate --check semver-tests --check ruleset-tests --check codex-review-gate
 ```
 
 See [Ruleset setup](references/ci_cd_policy.md#github-rulesets) before applying changes.
@@ -103,9 +103,9 @@ Run offline tests with `python3 -B -m unittest discover -s tests -v`.
 
 ## CI Automation
 
-- `codex-review-gate.yml` requires a completed Codex connector v1 summary for the current PR head with no unresolved findings.
-- Enable automatic Codex reviews on every push in the connector settings. Otherwise comment `@codex review` after pushing. The gate runs from main after conventional-commits and publishes a status on the PR head without checking out PR code. It waits up to ten minutes. Rerun it if the summary arrives later or after resolving findings.
-- Require `validate`, `semver-tests`, `codex-review-gate` and conversation resolution on main. Missing or unrecognized review metadata blocks the gate.
+- `codex-review-gate.yml` requires an authentic completed Codex connector v1 summary for the exact current PR head with **both** finding flags false, no exact-head inline findings and all conversations resolved.
+- Enable automatic Codex reviews on every push in the connector settings. Otherwise comment `@codex review` after pushing. The gate runs only from trusted main, verifies the latest normal CI attempt including all three jobs against authoritative current main, and publishes a status on the exact PR head without checking out PR code. It refreshes on CI and authentic review events; main advancement invalidates stale proof.
+- Require `validate`, `semver-tests`, `ruleset-tests`, `codex-review-gate` and conversation resolution on main. Bind each check to its verified GitHub Actions app after actual proof, keep strict checks and no bypass. Missing, stale or unrecognized review metadata blocks the gate.
 
 ## Recommended Development Flow
 
@@ -131,5 +131,4 @@ or `0.0.0` for the first release. Run `bash tests/next_semver.sh` for isolated t
 On pushes to main, the tagging job pushes the annotated tag and calls
 `release-on-tag.yml` directly. This avoids relying on a push event from
 `GITHUB_TOKEN`. Separately pushed version tags use the same release job.
-If publication fails after tagging, rerun the workflow on the same commit.
-The retry uses `--resume` to recover the existing tag on HEAD.
+A scheduled and manually dispatchable reconciliation on main checks the latest tagged release first and republishes only when absent, including after token-created merges suppress push events or a later docs-only commit. API errors fail closed. Run `bash tests/pending_release.sh` for offline reconciliation tests.

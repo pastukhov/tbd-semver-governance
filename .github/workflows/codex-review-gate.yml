@@ -1,82 +1,123 @@
 name: codex-review-gate
 
 on:
+  push:
+    branches: [main]
+  issue_comment:
+    types: [created, edited, deleted]
   workflow_run:
-    workflows: [conventional-commits]
-    types: [completed]
-  # One-time bootstrap for the installation PR. workflow_run needs the file on main.
-  pull_request:
-    types: [synchronize, reopened]
+    workflows: [conventional-commits, Codex Review Evidence Signal]
+    types: [requested, in_progress, completed]
 
-permissions:
-  contents: read
-  pull-requests: read
-  issues: read
+permissions: {}
 
 jobs:
-  gate:
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.number == 9) ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
-    name: ${{ github.event.pull_request.number == 9 && 'codex-review-gate' || 'verify-codex-summary' }}
+  invalidate-stale-base:
+    # A main advance makes an old successful PR-head status stale.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/codex_review_gate.py
+          sparse-checkout-cone-mode: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/codex_review_gate.py --invalidate-stale-base
+
+  resolve:
+    # issue_comment and workflow_run run from the default branch. The untrusted
+    # PR review signal contributes no code, outputs, or artifacts.
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       github.event.comment.user.id == 199175422 &&
+       github.event.comment.user.login == 'chatgpt-codex-connector[bot]' &&
+       (startsWith(github.event.comment.body, '<!-- codex-pull-request-review-summary -->') ||
+        startsWith(github.event.changes.body.from, '<!-- codex-pull-request-review-summary -->'))) ||
+      (github.event_name == 'workflow_run' &&
+       (github.event.workflow_run.event == 'pull_request' ||
+        github.event.workflow_run.event == 'pull_request_review' ||
+        github.event.workflow_run.event == 'pull_request_review_comment'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.context.outputs.number }}
+      head: ${{ steps.context.outputs.head }}
+      base_sha: ${{ steps.context.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/codex_review_gate.py
+          sparse-checkout-cone-mode: false
+      - id: context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/codex_review_gate.py --resolve
+
+  review:
+    needs: resolve
+    name: Verify Codex review
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
       pull-requests: read
       issues: read
+      actions: read
       statuses: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+    concurrency:
+      group: codex-review-gate-${{ needs.resolve.outputs.number }}
+      cancel-in-progress: true
     steps:
-      - name: Verify the connector summary without checking out PR code
-        uses: actions/github-script@v8
+      - name: Mark exact PR head pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ needs.resolve.outputs.head }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$PR_HEAD" \
+            -f context='codex-review-gate' -f state=pending \
+            -f description='Waiting for a clean Codex review' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+      # Never checkout the PR head, execute PR-controlled code, or consume PR artifacts.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          script: |
-            const {owner, repo} = context.repo;
-            const run = context.payload.workflow_run;
-            const sha = run?.head_sha ?? context.payload.pull_request.head.sha;
-            const marker = /^<!-- codex-pull-request-review-summary -->\s*<!-- codex-review-state:v1 (.+?) -->/;
-            async function verify(number) {
-
-              for (let attempt = 0; attempt < 30; attempt++) {
-                if (attempt) await new Promise(resolve => setTimeout(resolve, 20000));
-                const comments = await github.paginate(github.rest.issues.listComments, {
-                  owner, repo, issue_number: number, per_page: 100
-                });
-                const summary = comments.reverse().find(c =>
-                  c.user?.id === 199175422 && c.user.type === 'Bot' && marker.test(c.body)
-                );
-                if (!summary) continue;
-                const review = JSON.parse(summary.body.match(marker)[1]).code_review;
-                if (review?.commit_sha !== sha || review.status !== 'completed') continue;
-                if (review.has_unresolved_findings !== false) {
-                  throw new Error('Resolve Codex findings and rerun this check.');
-                }
-                const {data: pr} = await github.rest.pulls.get({owner, repo, pull_number: number});
-                if (pr.head.sha !== sha) throw new Error('PR head changed.');
-                core.notice('Codex review completed for ' + sha);
-                return;
-              }
-              throw new Error('No completed Codex review for ' + sha +
-                '. Comment @codex review on the PR and rerun this check.');
-            }
-            async function report(state) {
-              if (!run) return;
-              await github.rest.repos.createCommitStatus({
-                owner, repo, sha, state, context: 'codex-review-gate',
-                target_url: context.serverUrl + '/' + owner + '/' + repo + '/actions/runs/' + context.runId
-              });
-            }
-            await report('pending');
-            try {
-              const prs = await github.paginate(github.rest.pulls.list, {
-                owner, repo, state: 'open', base: 'main', per_page: 100
-              });
-              const matches = prs.filter(pr => pr.head.sha === sha);
-              if (matches.length !== 1 || matches[0].draft) {
-                throw new Error('Expected one ready PR targeting main for ' + sha);
-              }
-              await verify(matches[0].number);
-              await report('success');
-            } catch (error) {
-              await report('failure');
-              throw error;
-            }
+          ref: ${{ needs.resolve.outputs.base_sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/codex_review_gate.py
+          sparse-checkout-cone-mode: false
+      - name: Require authentic clean exact-head review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
+          PR_HEAD: ${{ needs.resolve.outputs.head }}
+        run: python3 scripts/codex_review_gate.py
+      - name: Publish exact PR head result
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ needs.resolve.outputs.head }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          state=failure
+          description='Clean exact-head Codex review not verified'
+          if [[ "$JOB_STATUS" == success ]]; then
+            state=success
+            description='Clean Codex review verified for exact head'
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$PR_HEAD" \
+            -f context='codex-review-gate' -f state="$state" \
+            -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null

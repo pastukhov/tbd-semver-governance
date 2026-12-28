@@ -3,6 +3,10 @@ name: semver-tag-on-main
 on:
   push:
     branches: [main]
+  schedule:
+    # Token-created merges may suppress push events; retry publication on main.
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,22 +17,31 @@ concurrency:
 
 jobs:
   version-and-tag:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/heads/main
           fetch-depth: 0
 
       - name: Compute and push release tag
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Recover an already tagged but unpublished release first; an API
+          # error fails the job rather than assuming a release is missing.
+          tag="$(bash scripts/pending_release.sh)"
+          if [[ -n "$tag" ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           tag="$(python3 scripts/next_semver.py)"
-          if [[ -z "$tag" && "$GITHUB_RUN_ATTEMPT" -gt 1 ]]; then
-            tag="$(python3 scripts/next_semver.py --resume)"
-          elif [[ -n "$tag" ]]; then
+          if [[ -n "$tag" ]]; then
             git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               tag -a "$tag" -m "release: $tag"
