@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Verify the connector summary without checking out PR code
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const {owner, repo} = context.repo;
