@@ -34,7 +34,7 @@ Push checks can omit PR-only jobs. Verify names against a real PR. For this proj
 
 ```bash
 "$SKILL_DIR/scripts/github_ruleset.py" --ruleset-name main-codex --dry-run \
-  --check validate --check semver-tests --check codex-review-gate
+  --check validate --check semver-tests --check ruleset-tests --check codex-review-gate
 ```
 
 Explicit checks replace the list. Retained names keep their integration IDs.

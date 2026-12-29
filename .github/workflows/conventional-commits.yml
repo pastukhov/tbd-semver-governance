@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   validate:
-    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -50,7 +49,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: bash tests/next_semver.sh
+      - run: |
+          bash tests/next_semver.sh
+          bash tests/pending_release.sh
 
   ruleset-tests:
     runs-on: ubuntu-latest

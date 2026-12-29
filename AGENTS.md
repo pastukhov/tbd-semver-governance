@@ -27,7 +27,7 @@ Use these commands from repository root:
 - `scripts/install_git_hooks.sh`: install local `commit-msg` hook.
 - `scripts/validate_conventional_commit.sh .git/COMMIT_EDITMSG`: validate a commit message file.
 - `scripts/github_ruleset.py --dry-run`: preview repository ruleset JSON.
-- `scripts/github_ruleset.py --check validate --check semver-tests --check codex-review-gate --required-approvals 0`: apply the reviewed ruleset with authorization.
+- `scripts/github_ruleset.py --check validate --check semver-tests --check ruleset-tests --check codex-review-gate --required-approvals 0`: apply the reviewed ruleset with authorization.
 - `python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" .`: validate skill structure and metadata.
 
 ## Coding Style & Naming Conventions
